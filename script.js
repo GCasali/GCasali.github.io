@@ -1,3 +1,15 @@
+/* ---------- the clock down the side: London time, whoever is looking ---------- */
+(() => {
+  const el = document.getElementById('clock'); if (!el) return;
+  const fmt = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', hour: '2-digit', minute: '2-digit', hour12: false });
+  let shown = '';
+  const tick = () => {
+    const [h, m] = fmt.format(new Date()).split(':');
+    if (h + m !== shown) { shown = h + m; el.innerHTML = `${h}<span class="tick">:</span>${m}`; el.setAttribute('aria-label', `local time in London, ${h}:${m}`); }
+  };
+  tick(); setInterval(tick, 1000);
+})();
+
 (() => {
 /* ---------- ink ---------- */
 const BLUE = '#1537b8', DEEP = '#0b2287', CYAN = '#4fd0f5', SKY = '#2f74ec', SHADOW = 'rgba(6,14,70,.3)';
