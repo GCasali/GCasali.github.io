@@ -21,19 +21,22 @@ const TAU=Math.PI*2,$=i=>document.getElementById(i),cv=$('c'),g=cv.getContext('2
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const rnd=(a,b)=>a+Math.random()*(b-a),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 for(const k in GLYPH)GLYPH[k].path=new Path2D(GLYPH[k].d);
-let W=1,H=1,D=1,t=0,scene=0,next=null,last=0,touchT=-99,rows=[],bits=[],rings=[],lines=[],turn=1.2,fin=null;
+let W=1,H=1,D=1,t=0,scene=0,next=null,last=0,touchT=-99,rows=[],bits=[],rings=[],lines=[],fin=null;
 const let_=[...NAME].map((ch,i)=>({ch,i,G:GLYPH[ch],p:0,v:0,goal:0,k:0,kv:0,awake:0,dead:0,x:0,w:1,sq:0,hit:false}));
 
 function size(){
   D=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=lay.width=W*D;cv.height=lay.height=H*D;
-  const a=W/H,per=a>1.35?6:a>.82?3:2,mx=Math.max(W*.04,14),top=per===6?60:70,bot=H*.07;
+  const a=W/H,per=a>1.35?6:a>.82?3:2,mx=Math.max(W*.04,14),top=per===6?30:Math.max(18,H*.03),bot=per===6?H*.07+30:62;
   rows=[];for(let i=0;i<6;i+=per)rows.push({ls:let_.slice(i,i+per)});
   let sum=0;for(const r of rows){r.units=r.ls.reduce((s,l)=>s+l.G.w,0);r.u=(W-mx*2-GAP()*(per-1))/r.units;r.gap=GAP();sum+=r.u*100}
   const gaps=(rows.length-1)*rows[0].gap,sy=clamp((H-top-bot-gaps)/sum,.6,1.5);
   let y=top+(H-top-bot-gaps-sum*sy)/2*(rows.length<2?.95:1);rows.top=y;
   for(const r of rows){r.sy=r.sy0=r.u*sy;y+=r.sy*100;r.base=y;y+=r.gap;r.mx=mx;for(const l of r.ls){l.r=r;l.w=l.G.w*r.u}}
-  place(1);
+  measure();place(1);
 }
+let links={left:0,right:0,top:0,bottom:0};
+function measure(){const a=[...document.querySelectorAll('nav a')].map(e=>e.getBoundingClientRect());links={left:a[0].left,right:a[a.length-1].right,top:a[0].top+13,bottom:a[0].bottom-13}}
+document.fonts?.ready.then(measure);
 /* a swollen letter takes width from its neighbours; the row stays edge to edge */
 function place(e){
   if(rows.length>1){const ws=rows.map(r=>r.sy0*(1+.55*clamp(Math.max(...r.ls.map(l=>l.p)),0,1.3))),s=ws.reduce((a,b)=>a+b,0),tot=rows.reduce((a,r)=>a+r.sy0,0);let y=rows.top;
@@ -50,6 +53,8 @@ function ground(){
   lattice(g,0,0,W+sp,H+sp,sp,(x,y)=>{
     let q=(y/H-.71+.075*Math.sin(x*.0042+t*.6)+.045*Math.sin(x*.0095-t*.43+y*.006))*2.1;
     for(const r of rings){const d=Math.hypot(x-r.x,y-r.y)-r.a*Math.max(W,H)*.75;if(d>-90&&d<90)q=Math.max(q,0)+(1-Math.abs(d)/90)*.3*(1-r.a)}
+    // keep the dots clear of the links so they stay readable
+    const dx=Math.max(links.left-x,x-links.right,0),dy=Math.max(links.top-y,y-links.bottom,0);q*=clamp((Math.hypot(dx,dy)-4)/34,0,1);
     return clamp(q,0,.92)*m});
 }
 function wipe(){
@@ -118,9 +123,12 @@ function voice(i,p){if(!ac)return;const f=note(i+Math.round(clamp(p-.4,0,1)*4));
   if(i===5){tone('sawtooth',f*3,f*1.5,.22,.1);tone('triangle',f*2,f*2,.45,.4)}}
 function bang(){if(!ac)return;noise(.35,1700,1.5);tone('sine',240,45,.35,1);[0,2,4,7].forEach((n,k)=>tone('triangle',note(n)*2,note(n)*2,.45,.22,.09+k*.07))}
 /* ---------- input ---------- */
-const held=new Map(),hit=(x,y)=>let_.find(l=>l.dead<=0&&x>=l.x-4&&x<=l.x+l.w+4&&y<=l.r.base+6&&y>=l.r.base-l.r.sy*100-(rows.length<2?l.p*30*l.r.sy:0));
+let mouse=null,over=null;
+const held=new Map(),hit=(x,y,only)=>(only?[only]:let_).find(l=>l.dead<=0&&x>=l.x-4&&x<=l.x+l.w+4&&y<=l.r.base+6&&y>=l.r.base-l.r.sy*100-(rows.length<2?l.p*30*l.r.sy:0));
 cv.addEventListener('pointerdown',e=>{audio();touchT=t;const l=hit(e.clientX,e.clientY);
   if(l){poke(l,.3,true);held.set(e.pointerId,{l,n:.3})}else{rings.push({x:e.clientX,y:e.clientY,a:0});if(rings.length>4)rings.shift();if(ac)tone('sine',note(Math.random()*9|0),note(4)*2,.25,.35)}});
+cv.addEventListener('pointermove',e=>{if(e.pointerType==='mouse')mouse={x:e.clientX,y:e.clientY}});
+cv.addEventListener('pointerleave',()=>mouse=null);
 for(const n of['pointerup','pointercancel'])addEventListener(n,e=>{held.delete(e.pointerId);if(n==='pointerup'&&ac)audio()});
 addEventListener('blur',()=>held.clear());
 addEventListener('keydown',e=>{if(e.repeat||e.metaKey||e.ctrlKey||e.altKey||e.key.length>1||document.activeElement?.tagName==='A'&&e.key===' ')return;
@@ -130,8 +138,9 @@ addEventListener('keydown',e=>{if(e.repeat||e.metaKey||e.ctrlKey||e.altKey||e.ke
 function step(dt){
   t+=calm?0:dt;if(calm)touchT=t;
   for(const h of held.values()){h.n-=dt;if(h.n<0){h.n=.2;poke(h.l,.15,true)}}
-  // left alone, the letters take turns to swell; they never burst by themselves
-  if(!calm&&t-touchT>3.5&&t>turn&&!let_.some(l=>l.awake>0)){turn=t+.6;const c=let_.filter(l=>l.dead<=0&&l!==size.prev),l=c[Math.random()*c.length|0];if(l){size.prev=l;poke(l,.3,false)}}
+  // the letter under the mouse lights up, and goes dark again when the mouse leaves
+  if(mouse){const inside=l=>l&&l.dead<=0&&hit(mouse.x,mouse.y,l);if(!inside(over))over=hit(mouse.x,mouse.y)}else over=null;
+  if(over&&!fin){if(over.awake<=0)over.v+=1.5;over.awake=Math.max(over.awake,.1);over.goal=Math.max(over.goal,.3)}
   for(const l of let_){
     if(l.dead>0){l.dead-=dt;if(l.dead<=0)l.sq=-.6;continue}
     if(l.hit)l.awake=Math.max(l.awake,.5);           // tapped letters stay awake until the finale

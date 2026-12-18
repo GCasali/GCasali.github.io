@@ -36,7 +36,7 @@ h1 {
 
 nav {
   position: fixed;
-  inset: 8px max(4vw,16px) auto;
+  inset: auto max(4vw,16px) max(8px,env(safe-area-inset-bottom));
   display: flex;
   gap: .32em;
   align-items: center;
