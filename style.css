@@ -68,7 +68,7 @@ body::after {
   letter-spacing: .02em;
   font-variant-numeric: tabular-nums;   /* the clock doesn't jiggle as digits change */
 }
-.side time { color: var(--cyan, #4fd0f5); }
+.side time { color: #4fd0f5; }          /* the time in the cyan of the light in the water */
 .side .tick { animation: tick 2s steps(1) infinite; }
 @keyframes tick { 50% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .side .tick { animation: none; } }
